@@ -9,6 +9,15 @@
 #include "panna/lsh/euclidean.hpp"
 #include "panna/rand.hpp"
 #include "panna/trieindex.hpp"
+#include "panna/geometric_guesses.hpp"
+
+
+constexpr float c = 2;
+constexpr float R = 0.2;
+constexpr uint8_t attempts = 16;
+constexpr float delta = 0.2f;
+constexpr float alpha = 4;
+constexpr uint8_t kNN = 5;
 
 float compute_recall( const std::vector<std::pair<float, uint32_t>>& ground,
                       const std::vector<std::pair<float, uint32_t>>& actual ) {
@@ -25,17 +34,19 @@ float compute_recall( const std::vector<std::pair<float, uint32_t>>& ground,
     return cnt / k;
 }
 
+//dispather to use later
+template <uint8_t K>
+void k_fixer() {
+
+}
+
 int main(int, char** ) {
 
-    //instances of k and L
-    // 1) i have to calculate w K and L here for then instantiating the objects
-    // nad this sould occur in a loop that ends when R is diameter of dataset
-    // 2) i should pass the builder w and dimensions skippint the evaluation of it
-    // 3)  then i should fix in a wat that i can use template knowing k in runtime
+  
     using Distance = panna::EuclideanDistance;
     using Dataset = panna::EuclideanPoints;
-    using HasherBuilder = panna::E2LSHBuilder<K, Dataset, Distance>;
-    using Hasher = HasherBuilder::Output;
+    using dummyHasher = panna::E2LSH<1,Dataset,Distance>;        
+    using GeometricGuess = panna::GeometricGuess<dummyHasher>;
 
     H5Easy::File file( "fashion-mnist-784-euclidean.hdf5", 
                       H5Easy::File::ReadOnly );
@@ -54,16 +65,20 @@ int main(int, char** ) {
 
     size_t dimensions = data[0].size();
 
-    HasherBuilder hbuilder (dimensions);
+    std::vector<GeometricGuess> guesses;
+    
+    
+    //1. creating all geometric guesses with the dummyHasher just to calculate p1 and p2
+    for(size_t i = 1; i < attempts ; i++) {
+        guesses[i] = GeometricGuess(R *i*2, alpha*(R*i*2), data.size(), c, delta, 
+                                    dummyHasher( alpha*(R*i),dimensions,0 ) ); //to fix cant use [i]
+    } 
 
-    panna::Index<Dataset, Hasher, Distance> index( dimensions, hbuilder, //L//);
-    for ( auto& p : data ) {
-        index.insert( p.begin(), p.end() );
-    }
-    index.rebuild();
+    
 
-    // 4) then i need to add a new search method instead of the exploring trie one
-    // that is currently being used, just looking in the buckets where q is in
-    // and checking if a point within c*R is found for the cR-NN.
+    //2. create a list of Indexes, everyone with their HasherBuilder already with w and d to skip fit (uses dispatcher)
 
+    
+   //3. query and everything until kNN  
+     
 }
