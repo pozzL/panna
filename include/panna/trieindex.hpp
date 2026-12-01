@@ -264,6 +264,75 @@ namespace panna {
             g_collisions += collisions;
         }
 
+        //new search by pozzL only for cr-NN problem with geometric Guesses, the difference is i 
+        //sould not visit all the trie but just the leaves where k = max. It's just for this 
+        //specific implementation
+        template <typename Iter>
+        void search_geometric_guess( Iter begin,
+                     Iter end,
+                     size_t k,
+                     float delta,
+                     std::vector<std::pair<float, uint32_t>>& output ) {
+            expect( hasher );
+
+            size_t collisions = 0;
+            // Setup
+            output.clear();
+            current_query.clear();
+            current_query.push_back( begin, end );
+            PointHandle q = current_query[0];
+
+            // FIXME: remove this allocation
+            std::vector<typename Hasher::Value> q_hashes;
+            hasher->hash( q, q_hashes );
+
+            // FIXME: remove this allocation
+            std::vector<PrefixMapCursor<typename Hasher::Value>> cursors;
+            for ( size_t rep = 0; rep < lsh_maps.size(); rep++ ) {
+                cursors.push_back( lsh_maps.at(rep).create_cursor( q_hashes.at(rep) ) );
+            }
+
+            //searching only on the leaves level
+            size_t leaves = hasher->get_concatenations();
+            for ( size_t rep = 0; rep < lsh_maps.size(); rep++ ) {
+                cursors.at(rep).shorten_prefix( leaves );
+                for ( auto range : cursors.at(rep).get_indices() ) {
+                    for ( const uint32_t* it = range.first; it != range.second; it++ ) {
+                        PointHandle x = dataset[*it];
+                        float dist = Distance::compute( q, x );
+                        collisions++;
+                        if ( std::find( output.begin(),
+                                       output.end(),
+                                       std::make_pair( dist, *it ) ) == output.end() ) {
+                            output.push_back( std::make_pair( dist, *it ) );
+                            std::push_heap( output.begin(), output.end() );
+                            while ( output.size() > k ) {
+                                std::pop_heap( output.begin(), output.end() );
+                                output.pop_back();
+                            }
+                        }
+                    }
+                }
+
+                // check stopping condition
+                if ( output.size() == k ) {
+                    float topdist =
+                        output.front().first; // ! We should check on the biggest element but
+                    // the vector is a heap so it should be the first
+                    float fp = failure_probability(
+                        *hasher, topdist, concat, rep + 1, lsh_maps.size() );
+                    if ( fp <= delta ) {
+                        stop = true;
+                        break;
+                    }
+                }
+            }
+        g_collisions += collisions;
+    }
+
+        
+
+
         //! Enumerates in the output vector the pairs colliding in the given
         //! repetition with the given number of concatenations, but only if they
         //! belong to different groups, as indicated by the group_fun function parameter
