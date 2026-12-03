@@ -293,6 +293,7 @@ namespace panna {
             }
 
             //searching only on the leaves level
+            bool stop = false;
             size_t leaves = hasher->get_concatenations();
             for ( size_t rep = 0; rep < lsh_maps.size(); rep++ ) {
                 cursors.at(rep).shorten_prefix( leaves );
@@ -313,6 +314,7 @@ namespace panna {
                         }
                     }
                 }
+                
 
                 // check stopping condition
                 if ( output.size() == k ) {
@@ -320,7 +322,7 @@ namespace panna {
                         output.front().first; // ! We should check on the biggest element but
                     // the vector is a heap so it should be the first
                     float fp = failure_probability(
-                        *hasher, topdist, concat, rep + 1, lsh_maps.size() );
+                        *hasher, topdist, leaves, rep + 1, lsh_maps.size() );
                     if ( fp <= delta ) {
                         stop = true;
                         break;

@@ -108,6 +108,8 @@ if (NOT SKBUILD)
   if (HighFive_FOUND)
       add_executable(fashion examples/fashion.cpp)
       target_link_libraries(fashion HighFive )
+      add_executable(geometric_guess examples/cRNN.cpp)
+      target_link_libraries(geometric_guess HighFive)
   endif()
 endif()
 

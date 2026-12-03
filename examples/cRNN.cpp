@@ -1,4 +1,4 @@
-//implementatin of crNN by pozzL
+//implementatin of crNN (geometric guesses)by pozzL
 
 #include <highfive/H5Easy.hpp>
 #include <chrono>
@@ -13,7 +13,7 @@
 
 
 constexpr float c = 2;
-constexpr float R = 0.2;
+constexpr float R = 600;
 constexpr uint8_t attempts = 4;
 constexpr float delta = 0.2f;
 constexpr float alpha = 4;
@@ -22,6 +22,9 @@ constexpr uint8_t kNN = 5;
 float compute_recall( const std::vector<std::pair<float, uint32_t>>& ground,
                       const std::vector<std::pair<float, uint32_t>>& actual ) {
     size_t k = actual.size();
+    if ( k == 0 ) {
+        return 0.0f;
+    }
     float thresh = ground[k - 1].first;
 
     float cnt = 0.0;
@@ -56,9 +59,9 @@ void k_fixer( const std::vector<std::vector<float>>& data,
     std::vector<IndexType> indices;
     indices.reserve( guesses.size() );
     for ( size_t i = 0; i < guesses.size(); i++ ) {
-        indices.emplace_back( dimensions, hbuilders[i], guesses[i].get_L() );
+        indices.emplace_back( dimensions, hbuilders.at(i), guesses[i].get_L() );
         for ( const auto& p : data ) {
-            indices[i].insert( p.begin(), p.end() );
+            indices.at(i).insert( p.begin(), p.end() );
         }
         indices[i].rebuild();
         std::cerr << "index " << i << " ready (R=" << guesses[i].get_R()
@@ -70,22 +73,31 @@ void k_fixer( const std::vector<std::vector<float>>& data,
     std::vector<std::vector<std::pair<float, uint32_t>>> res; //100% correct
     std::vector<std::vector<std::pair<float, uint32_t>>> res_prob; //probabilistic k-NN
     
+    res.resize( queries.size() );
+    res_prob.resize( queries.size() );
+
     std::cout << "compute ground truth" << std::endl;
+
     size_t q_idx = 0;
-    for ( auto q : queries ) {
-        index.search_brute_force( q.begin(), q.end(), kNN, res[q_idx++] );
+    for ( const auto& q : queries ) {
+    indices.at(0).search_brute_force( q.begin(), q.end(), kNN, res.at(q_idx) );
+        q_idx++;
     }
 
-
-    
     std::cout << "run queries" << std::endl;
     q_idx = 0;
     auto start = std::chrono::steady_clock::now();
-    for ( auto q : queries ) {
-        index.search_geometric_guess( q.begin(), q.end(), kNN, delta, res_prob[q_idx++] ); 
-                                                              //method to 
-                                                              //implement, should stop at leaves of
-                                                              //the trie
+    for ( const auto& q : queries ) {
+        size_t i = 0;
+        while ( res_prob.at(q_idx).size() < kNN && i < indices.size() ) {
+            std::cout << "searching at index " << i << " by geometric guess for the query -> " << q_idx << std::endl;
+            indices.at(i).search_geometric_guess( q.begin(), q.end(), kNN, delta,
+                                                  res_prob.at(q_idx) );
+            std::cout << "index -> " << i << " done, found -> "
+                      << res_prob.at(q_idx).size() << " NN" << std::endl;
+            i++;
+        }
+        q_idx++;
     }
     auto end = std::chrono::steady_clock::now();
     double elapsed_s =
@@ -123,7 +135,7 @@ int main(int, char** ) {
         H5Easy::load<std::vector<std::vector<float>>>( file, "/test" );
 
 
-    queries.resize( 1000 ); 
+    queries.resize( 10 ); 
 
     std::cout << "data loaded" << std::endl;
 
