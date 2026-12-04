@@ -271,7 +271,7 @@ namespace panna {
         void search_geometric_guess( Iter begin,
                      Iter end,
                      size_t k,
-                     float delta,
+                     float R,
                      std::vector<std::pair<float, uint32_t>>& output ) {
             expect( hasher );
 
@@ -293,7 +293,6 @@ namespace panna {
             }
 
             //searching only on the leaves level
-            bool stop = false;
             size_t leaves = hasher->get_concatenations();
             for ( size_t rep = 0; rep < lsh_maps.size(); rep++ ) {
                 cursors.at(rep).shorten_prefix( leaves );
@@ -302,6 +301,7 @@ namespace panna {
                         PointHandle x = dataset[*it];
                         float dist = Distance::compute( q, x );
                         collisions++;
+                        if(dist < R) {
                         if ( std::find( output.begin(),
                                        output.end(),
                                        std::make_pair( dist, *it ) ) == output.end() ) {
@@ -312,20 +312,8 @@ namespace panna {
                                 output.pop_back();
                             }
                         }
-                    }
-                }
-                
 
-                // check stopping condition
-                if ( output.size() == k ) {
-                    float topdist =
-                        output.front().first; // ! We should check on the biggest element but
-                    // the vector is a heap so it should be the first
-                    float fp = failure_probability(
-                        *hasher, topdist, leaves, rep + 1, lsh_maps.size() );
-                    if ( fp <= delta ) {
-                        stop = true;
-                        break;
+                        }
                     }
                 }
             }

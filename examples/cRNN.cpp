@@ -1,5 +1,4 @@
-//implementatin of crNN (geometric guesses)by pozzL
-
+//implementatin of crNN (geometric guesses) by pozzL
 #include <highfive/H5Easy.hpp>
 #include <chrono>
 #include <filesystem>
@@ -91,7 +90,7 @@ void k_fixer( const std::vector<std::vector<float>>& data,
         size_t i = 0;
         while ( res_prob.at(q_idx).size() < kNN && i < indices.size() ) {
             std::cout << "searching at index " << i << " by geometric guess for the query -> " << q_idx << std::endl;
-            indices.at(i).search_geometric_guess( q.begin(), q.end(), kNN, delta,
+            indices.at(i).search_geometric_guess( q.begin(), q.end(), kNN, guesses.at(i).get_R(),
                                                   res_prob.at(q_idx) );
             std::cout << "index -> " << i << " done, found -> "
                       << res_prob.at(q_idx).size() << " NN" << std::endl;
@@ -117,8 +116,6 @@ void k_fixer( const std::vector<std::vector<float>>& data,
 }
 
 int main(int, char** ) {
-
-  
     using Distance = panna::EuclideanDistance;
     using Dataset = panna::EuclideanPoints;
     using dummyHasher = panna::E2LSH<1,Dataset,Distance>;        
@@ -135,7 +132,7 @@ int main(int, char** ) {
         H5Easy::load<std::vector<std::vector<float>>>( file, "/test" );
 
 
-    queries.resize( 10 ); 
+    queries.resize( 1000 ); 
 
     std::cout << "data loaded" << std::endl;
 
